@@ -1,0 +1,1562 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Локальный сборщик WAV-банков для Chopper в Koala Sampler.">
+<title>Chopper Bank Builder</title>
+<style>
+  :root {
+    --bg: #090b0d;
+    --panel: #101418;
+    --panel-2: #151a1f;
+    --line: #212a32;
+    --line-strong: #35424e;
+    --text: #e8eef4;
+    --muted: #93a1ae;
+    --dim: #75838f;
+    --accent: #d7ff3e;
+    --accent-hover: #e4ff70;
+    --accent-ink: #0b0e07;
+    --danger: #ff7373;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; }
+
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 520px at 15% -10%, rgba(215, 255, 62, 0.055), transparent 62%),
+      var(--bg);
+    color: var(--text);
+    font: 14px/1.5 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button, input { font: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+
+  .app {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 22px clamp(14px, 3vw, 32px) 28px;
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border: 1px solid rgba(215, 255, 62, 0.32);
+    border-radius: 10px;
+    background: rgba(215, 255, 62, 0.07);
+    color: var(--accent);
+  }
+
+  .brand h1 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+  }
+
+  .brand p {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--dim);
+  }
+
+  .format-pill {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .banner {
+    margin: 0 0 18px;
+    padding: 11px 14px;
+    border: 1px solid rgba(255, 107, 107, 0.35);
+    border-radius: 9px;
+    background: rgba(255, 107, 107, 0.06);
+    color: #ffb3b3;
+    font-size: 12.5px;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 332px;
+    gap: 22px;
+    align-items: start;
+  }
+
+  .workspace { min-width: 0; }
+
+  .dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 136px;
+    padding: 24px 18px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), rgba(255, 255, 255, 0.004));
+    color: var(--muted);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }
+
+  .dropzone:hover,
+  .dropzone:focus-visible {
+    border-color: #55636f;
+    color: var(--text);
+    outline: none;
+  }
+
+  .dropzone:focus-visible { box-shadow: 0 0 0 2px rgba(215, 255, 62, 0.28); }
+
+  .dropzone.over {
+    border-color: var(--accent);
+    background: rgba(215, 255, 62, 0.045);
+    color: var(--text);
+  }
+
+  .dropzone.over .dz-icon { color: var(--accent); transform: translateY(2px); }
+  .dropzone.disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .dz-icon {
+    color: var(--dim);
+    margin-bottom: 3px;
+    transition: color 0.15s, transform 0.15s;
+  }
+
+  .dz-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--text); }
+  .dz-hint { margin: 0; font-size: 12px; color: var(--dim); }
+  .dz-hint b { color: var(--muted); font-weight: 500; }
+
+  .list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 20px;
+    margin-bottom: 10px;
+  }
+
+  .list-head h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 21px;
+    height: 18px;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+
+  .list-actions { display: flex; gap: 6px; }
+
+  .btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.05s;
+  }
+
+  .btn:hover:not(:disabled) { background: var(--panel-2); border-color: var(--line-strong); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:focus-visible { outline: 2px solid rgba(215, 255, 62, 0.55); outline-offset: 2px; }
+  .btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+  .btn.ghost { background: transparent; }
+  .btn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.03); }
+
+  .btn.danger:hover:not(:disabled) {
+    border-color: rgba(255, 115, 115, 0.5);
+    background: rgba(255, 115, 115, 0.06);
+    color: var(--danger);
+  }
+
+  .btn.primary,
+  .btn.accent {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .btn.primary:hover:not(:disabled),
+  .btn.accent:hover:not(:disabled) {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+  }
+
+  .btn.wide { width: 100%; height: 44px; font-size: 13px; }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    flex: 0 0 30px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+  }
+
+  .icon-btn:hover:not(:disabled) {
+    border-color: var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+  }
+
+  .icon-btn.remove { font-size: 16px; }
+  .icon-btn.remove:hover:not(:disabled) {
+    border-color: rgba(255, 115, 115, 0.35);
+    background: rgba(255, 115, 115, 0.06);
+    color: var(--danger);
+  }
+
+  .file-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .file-list.locked { opacity: 0.62; }
+  .file-list.locked .row-actions { pointer-events: none; }
+
+  .file-row {
+    display: grid;
+    grid-template-columns: 14px 24px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px 9px 8px;
+    border: 1px solid var(--line);
+    border-left: 2px solid transparent;
+    border-radius: 9px;
+    background: var(--panel);
+    transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+  }
+
+  .file-row:hover { background: var(--panel-2); border-color: #2b3540; }
+
+  .file-row.playing {
+    border-left-color: var(--accent);
+    background: linear-gradient(90deg, rgba(215, 255, 62, 0.07), rgba(215, 255, 62, 0) 55%), var(--panel);
+  }
+
+  .file-row.dragging {
+    opacity: 0.32;
+    border-style: dashed;
+    border-color: var(--line-strong);
+  }
+
+  .drag-handle { color: var(--dim); cursor: grab; display: grid; place-items: center; }
+  .drag-handle:active { cursor: grabbing; }
+  .drag-handle svg { fill: currentColor; }
+
+  .idx {
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    text-align: right;
+  }
+
+  .file-main { min-width: 0; }
+
+  .file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+  }
+
+  .file-meta {
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
+  }
+
+  .row-actions { display: flex; align-items: center; gap: 2px; }
+
+  .bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+    width: 16px;
+    height: 14px;
+    flex: 0 0 16px;
+    opacity: 0;
+  }
+
+  .file-row.playing .bars { opacity: 1; }
+
+  .bars i {
+    display: block;
+    width: 2px;
+    height: 4px;
+    border-radius: 1px;
+    background: var(--accent);
+    animation: eq 900ms ease-in-out infinite;
+  }
+
+  .bars i:nth-child(2) { height: 9px; animation-delay: -300ms; }
+  .bars i:nth-child(3) { height: 6px; animation-delay: -600ms; }
+
+  @keyframes eq {
+    0%, 100% { transform: scaleY(0.45); }
+    50% { transform: scaleY(1.5); }
+  }
+
+  .ico { display: block; }
+  .ico-play {
+    width: 0;
+    height: 0;
+    margin-left: 2px;
+    border-left: 8px solid currentColor;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+  }
+  .ico-stop { width: 8px; height: 8px; border-radius: 1px; background: currentColor; }
+  .file-row.playing .play-btn { color: var(--accent); }
+
+  .empty {
+    padding: 22px 16px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.012);
+    color: var(--dim);
+    font-size: 12.5px;
+    text-align: center;
+  }
+
+  .status {
+    min-height: 18px;
+    margin-top: 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .status.visible { opacity: 1; }
+  .status[data-kind="error"] { color: var(--danger); }
+  .status[data-kind="ok"] { color: var(--accent); }
+  .status[data-kind="progress"] { color: #9fb3c8; }
+
+  .errors {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid rgba(255, 115, 115, 0.3);
+    border-radius: 9px;
+    background: rgba(255, 115, 115, 0.05);
+    font-size: 12px;
+  }
+
+  .errors-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 4px;
+    color: #ffb3b3;
+  }
+
+  .errors-close {
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .errors ul { margin: 0; padding-left: 18px; color: #d8a1a1; }
+  .errors li { margin: 2px 0; }
+
+  .side { position: sticky; top: 22px; }
+
+  .panel {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--panel);
+  }
+
+  .panel h2 {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  .summary { margin: 0 0 16px; }
+
+  .summary-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+  }
+
+  .summary-row:first-child { padding-top: 0; border-top: 0; }
+  .summary-row:last-child { padding-bottom: 0; }
+
+  .summary-row dt { color: var(--muted); flex: 0 0 auto; }
+
+  .summary-row dd {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--mono);
+    text-align: right;
+  }
+
+  .summary-row dd.format { max-width: 66%; font-size: 10.5px; line-height: 1.45; }
+
+  .progress { margin-top: 12px; }
+
+  .progress-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10.5px;
+  }
+
+  .progress .bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: #1d242b;
+  }
+
+  .progress .bar i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.2s;
+  }
+
+  .result { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+  .result-head { margin-bottom: 9px; }
+
+  .result-title {
+    display: block;
+    color: var(--accent);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .result-meta {
+    display: block;
+    margin-top: 4px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+
+  .hint {
+    margin: 12px 0 0;
+    color: var(--dim);
+    font-size: 11px;
+    line-height: 1.55;
+  }
+
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 26px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+  }
+
+  footer .local { display: inline-flex; align-items: center; gap: 7px; }
+  footer .local::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(215, 255, 62, 0.7);
+  }
+
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; }
+    .side { position: static; }
+    .format-pill { display: none; }
+  }
+
+  @media (max-width: 600px) {
+    .app { padding: 14px 12px 22px; }
+    .topbar { margin-bottom: 16px; padding-bottom: 14px; }
+    .brand h1 { font-size: 15px; letter-spacing: 0.1em; }
+    .brand p { font-size: 11px; }
+    .logo { width: 34px; height: 34px; flex-basis: 34px; }
+    .dropzone { min-height: 112px; padding: 18px 14px; }
+    .file-row { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
+    .drag-handle, .idx { display: none; }
+    .file-meta { font-size: 10px; }
+    .icon-btn { width: 28px; height: 28px; flex-basis: 28px; }
+    .row-actions { gap: 0; }
+    .bars { width: 12px; flex-basis: 12px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M3 12h1"/><path d="M7 8v8"/><path d="M11 4v16"/><path d="M15 9v6"/><path d="M19 12h2"/>
+          </svg>
+        </span>
+        <div>
+          <h1>CHOPPER BANK BUILDER</h1>
+          <p>Склейка WAV для Chopper в Koala Sampler</p>
+        </div>
+      </div>
+      <span class="format-pill">WAV PCM 16 · Stereo · 44.1 kHz</span>
+    </header>
+
+    <div id="banner" class="banner" role="alert" hidden></div>
+
+    <main>
+      <section class="workspace" aria-label="Очередь файлов">
+        <div id="dropzone" class="dropzone" role="button" tabindex="0">
+          <span class="dz-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/>
+            </svg>
+          </span>
+          <p class="dz-title">Перетащите WAV-файлы</p>
+          <p class="dz-hint">или нажмите, чтобы выбрать · <b>можно несколько</b></p>
+        </div>
+        <input id="fileInput" type="file" accept=".wav,audio/wav,audio/x-wav,audio/wave" multiple hidden>
+
+        <div class="list-head">
+          <h2>Очередь <span id="queueCount" class="count">0</span></h2>
+          <div class="list-actions">
+            <button id="addFiles" type="button" class="btn ghost">+ Добавить</button>
+            <button id="clearAll" type="button" class="btn ghost danger">Очистить</button>
+          </div>
+        </div>
+
+        <div id="emptyState" class="empty">Очередь пуста. Добавьте WAV-файлы — они появятся здесь в порядке склейки.</div>
+        <ol id="fileList" class="file-list" aria-label="Файлы в порядке склейки"></ol>
+
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+        <div id="errors" class="errors" hidden></div>
+      </section>
+
+      <aside class="side">
+        <div class="panel">
+          <h2>Итоговый банк</h2>
+          <dl class="summary">
+            <div class="summary-row"><dt>Файлов</dt><dd id="sumCount">0</dd></div>
+            <div class="summary-row"><dt>Длительность</dt><dd id="sumDuration">0:00.000</dd></div>
+            <div class="summary-row"><dt>Экспорт</dt><dd class="format">WAV · 16-bit<br>Stereo · 44.1 kHz</dd></div>
+          </dl>
+
+          <button id="buildBtn" type="button" class="btn primary wide" disabled>Собрать WAV</button>
+
+          <div id="progressWrap" class="progress" hidden>
+            <div class="progress-head">
+              <span id="progressLabel">Сборка</span>
+              <span id="progressPct">0%</span>
+            </div>
+            <div class="bar"><i id="progressBar"></i></div>
+          </div>
+
+          <div id="result" class="result" aria-live="polite" hidden>
+            <div class="result-head">
+              <span class="result-title">Готово к скачиванию</span>
+              <span id="resultMeta" class="result-meta"></span>
+            </div>
+            <a id="downloadLink" class="btn accent wide" download="Chopper_Bank.wav">Скачать Chopper_Bank.wav</a>
+          </div>
+
+          <p class="hint">Файлы склеиваются последовательно, без паузы и без обработки. Разные частоты и каналы приводятся к 44.1 kHz / Stereo; громкость не меняется.</p>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      <span class="local">Всё обрабатывается локально в браузере</span>
+      <span>CHOPPER BANK BUILDER · v1.0</span>
+    </footer>
+  </div>
+
+  <noscript>
+    <p style="max-width:1200px;margin:0 auto 20px;padding:0 16px;color:#ffb3b3;">Для работы приложения нужен JavaScript.</p>
+  </noscript>
+
+  <script>
+  (function () {
+    'use strict';
+
+    var SAMPLE_RATE = 44100;
+    var CHANNELS = 2;
+    var FILENAME = 'Chopper_Bank.wav';
+    var AudioCtxCtor = window.AudioContext || window.webkitAudioContext;
+    var OfflineCtxCtor = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    var SUPPORTED = Boolean(AudioCtxCtor && OfflineCtxCtor);
+
+    function $(id) { return document.getElementById(id); }
+
+    var el = {
+      dropzone: $('dropzone'),
+      fileInput: $('fileInput'),
+      addBtn: $('addFiles'),
+      clearBtn: $('clearAll'),
+      list: $('fileList'),
+      empty: $('emptyState'),
+      errors: $('errors'),
+      status: $('status'),
+      banner: $('banner'),
+      queueCount: $('queueCount'),
+      sumCount: $('sumCount'),
+      sumDuration: $('sumDuration'),
+      buildBtn: $('buildBtn'),
+      progress: $('progressWrap'),
+      progressLabel: $('progressLabel'),
+      progressPct: $('progressPct'),
+      progressBar: $('progressBar'),
+      result: $('result'),
+      resultMeta: $('resultMeta'),
+      download: $('downloadLink')
+    };
+
+    var items = [];
+    var nextId = 1;
+    var errorsList = [];
+    var audioCtx = null;
+    var isBuilding = false;
+    var isAdding = false;
+    var addQueue = Promise.resolve();
+    var playSource = null;
+    var playingId = null;
+    var playToken = 0;
+    var draggedId = null;
+    var downloadUrl = null;
+    var statusTimer = 0;
+    var dzDepth = 0;
+
+    /* ---------- helpers ---------- */
+
+    function pluralRu(n, one, few, many) {
+      var m10 = n % 10;
+      var m100 = n % 100;
+      if (m10 === 1 && m100 !== 11) return one;
+      if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
+      return many;
+    }
+
+    function formatTime(seconds) {
+      if (!isFinite(seconds) || seconds < 0) seconds = 0;
+      var totalMs = Math.round(seconds * 1000);
+      var ms = totalMs % 1000;
+      var totalSec = Math.floor(totalMs / 1000);
+      var s = totalSec % 60;
+      var m = Math.floor(totalSec / 60);
+      return m + ':' + String(s).padStart(2, '0') + '.' + String(ms).padStart(3, '0');
+    }
+
+    function formatSize(bytes) {
+      if (typeof bytes !== 'number' || !isFinite(bytes)) return '—';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function formatRate(rate) {
+      if (!rate) return '—';
+      return (rate / 1000).toFixed(rate % 1000 === 0 ? 0 : 1) + ' kHz';
+    }
+
+    function channelLabel(channels) {
+      if (channels === 1) return 'Mono';
+      if (channels === 2) return 'Stereo';
+      return channels + ' ch';
+    }
+
+    function setStatus(text, kind) {
+      el.status.textContent = text || '';
+      el.status.setAttribute('data-kind', kind || 'info');
+      el.status.classList.toggle('visible', Boolean(text));
+      clearTimeout(statusTimer);
+      if (text) {
+        statusTimer = setTimeout(function () {
+          el.status.classList.remove('visible');
+        }, kind === 'error' ? 10000 : 6000);
+      }
+    }
+
+    function tick() {
+      return new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
+
+    /* ---------- summary / controls ---------- */
+
+    function updateSummary() {
+      var total = items.reduce(function (sum, item) { return sum + item.duration; }, 0);
+      el.queueCount.textContent = String(items.length);
+      el.sumCount.textContent = String(items.length);
+      el.sumDuration.textContent = formatTime(total);
+      el.empty.hidden = items.length > 0;
+    }
+
+    function updateControls() {
+      el.buildBtn.disabled = !SUPPORTED || isBuilding || isAdding || items.length === 0;
+      el.buildBtn.setAttribute('aria-busy', String(isBuilding));
+      el.addBtn.disabled = !SUPPORTED || isBuilding;
+      el.clearBtn.disabled = !SUPPORTED || isBuilding || isAdding || items.length === 0;
+      el.dropzone.classList.toggle('disabled', !SUPPORTED || isBuilding);
+      el.fileInput.disabled = !SUPPORTED || isBuilding;
+      el.list.classList.toggle('locked', isBuilding);
+      if (!isBuilding) el.buildBtn.textContent = 'Собрать WAV';
+    }
+
+    /* ---------- errors ---------- */
+
+    function renderErrors() {
+      el.errors.textContent = '';
+      if (!errorsList.length) {
+        el.errors.hidden = true;
+        return;
+      }
+      el.errors.hidden = false;
+
+      var head = document.createElement('div');
+      head.className = 'errors-head';
+      var title = document.createElement('strong');
+      title.textContent = 'Не удалось добавить: ' + errorsList.length;
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'errors-close';
+      close.textContent = '×';
+      close.setAttribute('aria-label', 'Скрыть сообщения об ошибках');
+      close.addEventListener('click', function () {
+        errorsList = [];
+        renderErrors();
+      });
+      head.appendChild(title);
+      head.appendChild(close);
+
+      var ul = document.createElement('ul');
+      errorsList.forEach(function (message) {
+        var li = document.createElement('li');
+        li.textContent = message;
+        ul.appendChild(li);
+      });
+
+      el.errors.appendChild(head);
+      el.errors.appendChild(ul);
+    }
+
+    /* ---------- list rendering ---------- */
+
+    function render() {
+      el.list.textContent = '';
+      items.forEach(function (item, index) {
+        el.list.appendChild(createRow(item, index));
+      });
+      updateSummary();
+      updateControls();
+      renderErrors();
+    }
+
+    function createRow(item, index) {
+      var row = document.createElement('li');
+      row.className = 'file-row';
+      row.dataset.id = item.id;
+      row.draggable = true;
+      row.setAttribute('aria-label', (index + 1) + '. ' + item.name + ' — ' +
+        channelLabel(item.channels) + ', ' + formatTime(item.duration));
+      if (item.id === playingId) row.classList.add('playing');
+
+      var handle = document.createElement('span');
+      handle.className = 'drag-handle';
+      handle.title = 'Перетащите, чтобы изменить порядок';
+      handle.setAttribute('aria-hidden', 'true');
+      handle.innerHTML = '<svg width="10" height="16" viewBox="0 0 10 16">' +
+        '<circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/>' +
+        '<circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/>' +
+        '<circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>';
+
+      var idx = document.createElement('span');
+      idx.className = 'idx';
+      idx.textContent = String(index + 1).padStart(2, '0');
+
+      var main = document.createElement('div');
+      main.className = 'file-main';
+
+      var name = document.createElement('div');
+      name.className = 'file-name';
+      name.textContent = item.name;
+      name.title = item.name;
+
+      var meta = document.createElement('div');
+      meta.className = 'file-meta';
+      meta.textContent = [
+        formatRate(item.sampleRate),
+        channelLabel(item.channels),
+        formatTime(item.duration),
+        formatSize(item.size)
+      ].join(' · ');
+
+      main.appendChild(name);
+      main.appendChild(meta);
+
+      var actions = document.createElement('div');
+      actions.className = 'row-actions';
+
+      var bars = document.createElement('span');
+      bars.className = 'bars';
+      bars.setAttribute('aria-hidden', 'true');
+      bars.innerHTML = '<i></i><i></i><i></i>';
+
+      var play = document.createElement('button');
+      play.type = 'button';
+      play.className = 'btn icon-btn play-btn';
+      play.title = 'Прослушать';
+      play.setAttribute('aria-label', 'Прослушать ' + item.name);
+      play.innerHTML = '<span class="ico ico-play" aria-hidden="true"></span>';
+      play.addEventListener('click', function () { togglePlayback(item.id); });
+
+      var up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'btn icon-btn';
+      up.title = 'Переместить выше';
+      up.setAttribute('aria-label', 'Переместить «' + item.name + '» выше');
+      up.disabled = index === 0;
+      up.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 15 7-7 7 7"/></svg>';
+      up.addEventListener('click', function () { moveItem(item.id, -1); });
+
+      var down = document.createElement('button');
+      down.type = 'button';
+      down.className = 'btn icon-btn';
+      down.title = 'Переместить ниже';
+      down.setAttribute('aria-label', 'Переместить «' + item.name + '» ниже');
+      down.disabled = index === items.length - 1;
+      down.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>';
+      down.addEventListener('click', function () { moveItem(item.id, 1); });
+
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn icon-btn remove';
+      remove.title = 'Удалить из очереди';
+      remove.setAttribute('aria-label', 'Удалить «' + item.name + '» из очереди');
+      remove.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      remove.addEventListener('click', function () { removeItem(item.id); });
+
+      actions.appendChild(bars);
+      actions.appendChild(play);
+      actions.appendChild(up);
+      actions.appendChild(down);
+      actions.appendChild(remove);
+
+      row.appendChild(handle);
+      row.appendChild(idx);
+      row.appendChild(main);
+      row.appendChild(actions);
+
+      if (item.id === playingId) {
+        play.innerHTML = '<span class="ico ico-stop" aria-hidden="true"></span>';
+        play.title = 'Остановить';
+        play.setAttribute('aria-label', 'Остановить воспроизведение');
+      }
+
+      return row;
+    }
+
+    /* ---------- file reading / decoding ---------- */
+
+    function readFile(file) {
+      if (file.arrayBuffer) return file.arrayBuffer();
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = function () { reject(reader.error || new Error('READ')); };
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        try {
+          audioCtx = new AudioCtxCtor({ sampleRate: SAMPLE_RATE });
+        } catch (error) {
+          audioCtx = new AudioCtxCtor();
+        }
+      }
+      return audioCtx;
+    }
+
+    function readFourCC(view, offset) {
+      return String.fromCharCode(
+        view.getUint8(offset),
+        view.getUint8(offset + 1),
+        view.getUint8(offset + 2),
+        view.getUint8(offset + 3)
+      );
+    }
+
+    /* Read source format from the WAV header for display only.
+       Decoding still goes through Web Audio API. */
+    function readWavInfo(arrayBuffer) {
+      try {
+        var view = new DataView(arrayBuffer);
+        if (view.byteLength < 12) return null;
+        if (readFourCC(view, 0) !== 'RIFF' || readFourCC(view, 8) !== 'WAVE') return null;
+
+        var offset = 12;
+        while (offset + 8 <= view.byteLength) {
+          var id = readFourCC(view, offset);
+          var size = view.getUint32(offset + 4, true);
+          if (id === 'fmt ' && offset + 8 + 16 <= view.byteLength) {
+            return {
+              channels: view.getUint16(offset + 10, true),
+              sampleRate: view.getUint32(offset + 12, true)
+            };
+          }
+          var next = offset + 8 + size + (size % 2);
+          if (next <= offset || next > view.byteLength) break;
+          offset = next;
+        }
+      } catch (error) {
+        return null;
+      }
+      return null;
+    }
+
+    function decodeAudioData(ctx, arrayBuffer) {
+      return new Promise(function (resolve, reject) {
+        var settled = false;
+        function ok(buffer) {
+          if (settled) return;
+          settled = true;
+          resolve(buffer);
+        }
+        function fail(error) {
+          if (settled) return;
+          settled = true;
+          reject(error || new Error('DECODE'));
+        }
+        try {
+          var maybe = ctx.decodeAudioData(arrayBuffer, ok, fail);
+          if (maybe && typeof maybe.then === 'function') maybe.then(ok, fail);
+        } catch (error) {
+          fail(error);
+        }
+      });
+    }
+
+    function queueAdd(fileList) {
+      if (!SUPPORTED) return;
+      var files = Array.prototype.slice.call(fileList || []);
+      if (!files.length) return;
+      if (isBuilding) {
+        setStatus('Сборка уже идёт — дождитесь окончания', 'error');
+        return;
+      }
+      addQueue = addQueue
+        .then(function () { return addFiles(files); })
+        .catch(function (error) {
+          console.error(error);
+          setStatus('Ошибка при добавлении файлов', 'error');
+        });
+    }
+
+    async function addFiles(files) {
+      if (isBuilding) return;
+      isAdding = true;
+      updateControls();
+
+      var added = 0;
+      var failed = [];
+
+      try {
+        for (var i = 0; i < files.length; i++) {
+          var file = files[i];
+          setStatus('Декодирование ' + (i + 1) + ' из ' + files.length + ': ' + file.name, 'progress');
+          try {
+            if (!file || !file.size) throw new Error('EMPTY');
+            var raw = await readFile(file);
+            if (!raw || !raw.byteLength) throw new Error('EMPTY');
+
+            var info = readWavInfo(raw);
+            var buffer = await decodeAudioData(getAudioContext(), raw);
+            if (!buffer || !buffer.length || !(buffer.duration > 0)) throw new Error('DECODE');
+
+            items.push({
+              id: 'f' + (nextId++),
+              name: file.name || 'Без имени.wav',
+              size: file.size,
+              buffer: buffer,
+              duration: buffer.duration,
+              sampleRate: info && info.sampleRate ? info.sampleRate : buffer.sampleRate,
+              channels: info && info.channels ? info.channels : buffer.numberOfChannels
+            });
+            added++;
+            render();
+          } catch (error) {
+            var reason = error && error.message === 'EMPTY'
+              ? 'пустой файл'
+              : 'не удалось декодировать (формат не поддерживается или файл повреждён)';
+            failed.push((file && file.name ? file.name : 'Файл') + ' — ' + reason);
+          }
+        }
+      } finally {
+        if (added) invalidateResult();
+        errorsList = errorsList.concat(failed);
+        isAdding = false;
+        render();
+
+        if (failed.length) {
+          setStatus(
+            added
+              ? 'Добавлено ' + added + ', ошибок: ' + failed.length
+              : 'Не удалось добавить ни одного файла',
+            'error'
+          );
+        } else if (added) {
+          setStatus('Добавлено ' + added + ' ' + pluralRu(added, 'файл', 'файла', 'файлов'), 'ok');
+        }
+      }
+    }
+
+    /* ---------- playback ---------- */
+
+    function stopPlayback() {
+      playToken++;
+      if (playSource) {
+        var source = playSource;
+        playSource = null;
+        source.onended = null;
+        try { source.stop(); } catch (error) { /* already stopped */ }
+        try { source.disconnect(); } catch (error) { /* already disconnected */ }
+      }
+      if (playingId !== null) {
+        playingId = null;
+        updatePlayingUI();
+      }
+    }
+
+    async function togglePlayback(id) {
+      if (isBuilding) return;
+      var item = items.find(function (entry) { return entry.id === id; });
+      if (!item) return;
+
+      if (playingId === id) {
+        stopPlayback();
+        return;
+      }
+
+      stopPlayback();
+      var token = playToken;
+
+      try {
+        var ctx = getAudioContext();
+        if (ctx.state === 'suspended') await ctx.resume();
+        if (token !== playToken) return;
+        if (!items.some(function (entry) { return entry.id === id; })) return;
+
+        var source = ctx.createBufferSource();
+        source.buffer = item.buffer;
+        source.connect(ctx.destination);
+        source.onended = function () {
+          if (playSource === source) {
+            playSource = null;
+            playingId = null;
+            updatePlayingUI();
+          }
+        };
+
+        playSource = source;
+        playingId = id;
+        source.start(0);
+        updatePlayingUI();
+      } catch (error) {
+        stopPlayback();
+        setStatus('Не удалось воспроизвести файл', 'error');
+      }
+    }
+
+    function updatePlayingUI() {
+      var rows = el.list.querySelectorAll('.file-row');
+      Array.prototype.forEach.call(rows, function (row) {
+        var active = row.dataset.id === playingId;
+        row.classList.toggle('playing', active);
+        var play = row.querySelector('.play-btn');
+        if (!play) return;
+        play.innerHTML = active
+          ? '<span class="ico ico-stop" aria-hidden="true"></span>'
+          : '<span class="ico ico-play" aria-hidden="true"></span>';
+        play.title = active ? 'Остановить' : 'Прослушать';
+        play.setAttribute('aria-label', active ? 'Остановить воспроизведение' : 'Прослушать файл');
+      });
+    }
+
+    /* ---------- list mutations ---------- */
+
+    function moveItem(id, direction) {
+      if (isBuilding) return;
+      var index = items.findIndex(function (entry) { return entry.id === id; });
+      var target = index + direction;
+      if (index < 0 || target < 0 || target >= items.length) return;
+      var tmp = items[index];
+      items[index] = items[target];
+      items[target] = tmp;
+      invalidateResult();
+      render();
+    }
+
+    function removeItem(id) {
+      if (isBuilding) return;
+      var index = items.findIndex(function (entry) { return entry.id === id; });
+      if (index < 0) return;
+      if (playingId === id) stopPlayback();
+      items.splice(index, 1);
+      invalidateResult();
+      render();
+      setStatus('Файл удалён из очереди');
+    }
+
+    function clearAll() {
+      if (!SUPPORTED || isBuilding || isAdding || !items.length) return;
+      stopPlayback();
+      items = [];
+      errorsList = [];
+      invalidateResult();
+      render();
+      setStatus('Очередь очищена');
+    }
+
+    /* ---------- result ---------- */
+
+    function invalidateResult() {
+      if (downloadUrl) {
+        URL.revokeObjectURL(downloadUrl);
+        downloadUrl = null;
+      }
+      el.download.removeAttribute('href');
+      el.result.hidden = true;
+      el.resultMeta.textContent = '';
+    }
+
+    function showResult(blob, count, duration) {
+      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+      downloadUrl = URL.createObjectURL(blob);
+      el.download.href = downloadUrl;
+      el.download.setAttribute('download', FILENAME);
+      el.download.textContent = 'Скачать ' + FILENAME;
+      el.resultMeta.textContent = count + ' ' + pluralRu(count, 'файл', 'файла', 'файлов') +
+        ' · ' + formatTime(duration) + ' · ' + formatSize(blob.size);
+      el.result.hidden = false;
+
+      if (window.matchMedia('(max-width: 860px)').matches) {
+        el.result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    /* ---------- WAV assembly ---------- */
+
+    function setProgress(fraction, label) {
+      var pct = Math.max(0, Math.min(100, Math.round(fraction * 100)));
+      el.progress.hidden = false;
+      el.progressLabel.textContent = label || 'Сборка';
+      el.progressPct.textContent = pct + '%';
+      el.progressBar.style.width = pct + '%';
+    }
+
+    function hideProgress() {
+      el.progress.hidden = true;
+      el.progressBar.style.width = '0%';
+    }
+
+    function toInt16(sample) {
+      if (!isFinite(sample)) return 0;
+      if (sample >= 1) return 32767;
+      if (sample <= -1) return -32768;
+      return sample < 0 ? Math.round(sample * 32768) : Math.round(sample * 32767);
+    }
+
+    function writeWavHeader(totalFrames) {
+      var blockAlign = CHANNELS * 2;
+      var dataSize = totalFrames * blockAlign;
+      var header = new ArrayBuffer(44);
+      var view = new DataView(header);
+
+      function writeString(offset, text) {
+        for (var i = 0; i < text.length; i++) {
+          view.setUint8(offset + i, text.charCodeAt(i));
+        }
+      }
+
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, CHANNELS, true);
+      view.setUint32(24, SAMPLE_RATE, true);
+      view.setUint32(28, SAMPLE_RATE * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);
+      writeString(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      return header;
+    }
+
+    async function buildWav() {
+      if (!SUPPORTED || isBuilding || isAdding || !items.length) return;
+
+      isBuilding = true;
+      stopPlayback();
+      invalidateResult();
+      updateControls();
+      el.buildBtn.textContent = 'Сборка…';
+      setProgress(0, 'Подготовка');
+      setStatus('Сборка WAV…', 'progress');
+
+      var snapshot = items.slice();
+
+      try {
+        var lengths = snapshot.map(function (item) {
+          return Math.max(1, Math.ceil(item.duration * SAMPLE_RATE));
+        });
+        var totalFrames = lengths.reduce(function (sum, frames) { return sum + frames; }, 0);
+        var blockAlign = CHANNELS * 2;
+
+        if (totalFrames * blockAlign + 44 > 0xFFFFFFFF) throw new Error('TOO_LARGE');
+
+        var pcm = new Int16Array(totalFrames * CHANNELS);
+        var offset = 0;
+
+        for (var i = 0; i < snapshot.length; i++) {
+          var frames = lengths[i];
+          setProgress((i / snapshot.length) * 0.96, 'Рендеринг ' + (i + 1) + ' из ' + snapshot.length);
+          await tick();
+
+          try {
+            var offline = new OfflineCtxCtor(CHANNELS, frames, SAMPLE_RATE);
+            var source = offline.createBufferSource();
+            source.buffer = snapshot[i].buffer;
+            source.connect(offline.destination);
+            source.start(0);
+            var rendered = await offline.startRendering();
+
+            var left = rendered.getChannelData(0);
+            var right = rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : left;
+            var write = offset * CHANNELS;
+
+            for (var f = 0; f < frames; f++) {
+              pcm[write++] = toInt16(left[f]);
+              pcm[write++] = toInt16(right[f]);
+            }
+
+            offset += frames;
+          } catch (renderError) {
+            renderError = renderError || {};
+            var wrapped = new Error('RENDER');
+            wrapped.fileName = snapshot[i].name;
+            wrapped.cause = renderError;
+            throw wrapped;
+          }
+
+          setProgress(((i + 1) / snapshot.length) * 0.96, 'Обработано ' + (i + 1) + ' из ' + snapshot.length);
+          await tick();
+        }
+
+        setProgress(0.98, 'Формирование WAV');
+        await tick();
+
+        var header = writeWavHeader(totalFrames);
+        var blob = new Blob([header, pcm.buffer], { type: 'audio/wav' });
+        var duration = totalFrames / SAMPLE_RATE;
+
+        showResult(blob, snapshot.length, duration);
+        hideProgress();
+        setStatus('WAV собран: ' + snapshot.length + ' ' +
+          pluralRu(snapshot.length, 'файл', 'файла', 'файлов') + ' · ' + formatTime(duration), 'ok');
+      } catch (error) {
+        console.error(error);
+        hideProgress();
+        if (error && error.message === 'TOO_LARGE') {
+          setStatus('Итоговый файл слишком большой для WAV', 'error');
+        } else if (error && error.message === 'RENDER' && error.fileName) {
+          setStatus('Не удалось обработать «' + error.fileName + '»', 'error');
+        } else {
+          setStatus('Не удалось собрать WAV. Проверьте файлы и попробуйте ещё раз.', 'error');
+        }
+      } finally {
+        isBuilding = false;
+        updateControls();
+      }
+    }
+
+    /* ---------- drag & drop reorder ---------- */
+
+    function syncOrderFromDOM() {
+      var rows = el.list.querySelectorAll('.file-row');
+      if (!rows.length) return;
+      var byId = new Map(items.map(function (item) { return [item.id, item]; }));
+      var next = [];
+      Array.prototype.forEach.call(rows, function (row) {
+        var item = byId.get(row.dataset.id);
+        if (item) next.push(item);
+      });
+      if (next.length === items.length) items = next;
+    }
+
+    function getDragAfterElement(container, y) {
+      var rows = Array.prototype.slice.call(container.querySelectorAll('.file-row:not(.dragging)'));
+      var closest = { offset: -Infinity, element: null };
+      rows.forEach(function (row) {
+        var box = row.getBoundingClientRect();
+        var offset = y - box.top - box.height / 2;
+        if (offset < 0 && offset > closest.offset) closest = { offset: offset, element: row };
+      });
+      return closest.element;
+    }
+
+    /* ---------- events ---------- */
+
+    function hasFiles(event) {
+      var dataTransfer = event.dataTransfer;
+      if (!dataTransfer || !dataTransfer.types) return false;
+      for (var i = 0; i < dataTransfer.types.length; i++) {
+        if (dataTransfer.types[i] === 'Files') return true;
+      }
+      return false;
+    }
+
+    function openPicker() {
+      if (!SUPPORTED) return;
+      if (isBuilding) {
+        setStatus('Дождитесь окончания сборки', 'error');
+        return;
+      }
+      el.fileInput.click();
+    }
+
+    el.dropzone.addEventListener('click', openPicker);
+
+    el.dropzone.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        openPicker();
+      }
+    });
+
+    el.fileInput.addEventListener('change', function () {
+      if (el.fileInput.files && el.fileInput.files.length) queueAdd(el.fileInput.files);
+      el.fileInput.value = '';
+    });
+
+    el.addBtn.addEventListener('click', openPicker);
+    el.clearBtn.addEventListener('click', clearAll);
+    el.buildBtn.addEventListener('click', buildWav);
+
+    el.dropzone.addEventListener('dragenter', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dzDepth++;
+      el.dropzone.classList.add('over');
+    });
+
+    el.dropzone.addEventListener('dragover', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    });
+
+    el.dropzone.addEventListener('dragleave', function () {
+      dzDepth = Math.max(0, dzDepth - 1);
+      if (!dzDepth) el.dropzone.classList.remove('over');
+    });
+
+    window.addEventListener('dragover', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    });
+
+    window.addEventListener('drop', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dzDepth = 0;
+      el.dropzone.classList.remove('over');
+      if (isBuilding) {
+        setStatus('Дождитесь окончания сборки', 'error');
+        return;
+      }
+      queueAdd(event.dataTransfer.files);
+    });
+
+    /* ---------- reorder via drag ---------- */
+
+    el.list.addEventListener('dragstart', function (event) {
+      if (isBuilding) {
+        event.preventDefault();
+        return;
+      }
+      var row = event.target.closest ? event.target.closest('.file-row') : null;
+      if (!row) return;
+
+      draggedId = row.dataset.id;
+      row.classList.add('dragging');
+
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        try {
+          event.dataTransfer.setData('application/x-chopper-item', draggedId);
+          event.dataTransfer.setData('text/plain', draggedId);
+        } catch (error) { /* some browsers restrict custom types */ }
+      }
+    });
+
+    el.list.addEventListener('dragover', function (event) {
+      if (!draggedId) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+
+      var dragging = el.list.querySelector('.file-row.dragging');
+      if (!dragging) return;
+
+      var after = getDragAfterElement(el.list, event.clientY);
+      if (after == null) {
+        if (el.list.lastElementChild !== dragging) el.list.appendChild(dragging);
+      } else if (after !== dragging && after.previousElementSibling !== dragging) {
+        el.list.insertBefore(dragging, after);
+      }
+    });
+
+    el.list.addEventListener('drop', function (event) {
+      if (!draggedId) return;
+      event.preventDefault();
+    });
+
+    el.list.addEventListener('dragend', function () {
+      if (!draggedId) return;
+      var row = el.list.querySelector('.file-row[data-id="' + draggedId + '"]');
+      if (row) row.classList.remove('dragging');
+      draggedId = null;
+      syncOrderFromDOM();
+      invalidateResult();
+      render();
+    });
+
+    /* ---------- init ---------- */
+
+    if (!SUPPORTED) {
+      el.banner.hidden = false;
+      el.banner.textContent = 'Этот браузер не поддерживает Web Audio API. Обновите браузер, чтобы пользоваться Chopper Bank Builder.';
+    }
+
+    render();
+
+
+
+  })();
+  </script>
+</body>
+</html>
